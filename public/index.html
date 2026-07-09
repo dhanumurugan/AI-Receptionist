@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Receptionist Simulation</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;700&display=swap" rel="stylesheet">
+</head>
+
+<body>
+    <div class="main-container">
+        <header>
+            <h1>AI Receptionist / <span class="highlight">Live Simulation</span></h1>
+            <p>Voice interactions simulated via text interface</p>
+            <div id="systemStatus" style="margin-top: 10px; font-size: 0.8rem; opacity: 0.8;">
+                Loading System Status...
+            </div>
+        </header>
+
+        <div class="chat-container" id="chatContainer">
+            <div class="message bot">
+                <div class="bubble">
+                    Waiting for call... (Type anything to start)
+                </div>
+            </div>
+        </div>
+
+        <!-- Mock Verification Notification -->
+        <div id="notificationArea" class="notification-area"></div>
+
+        <div class="input-area">
+            <input type="text" id="userInput" placeholder="Type or Speak..." autocomplete="off">
+            <button id="micBtn" class="mic-btn">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+                    <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+                    <line x1="12" y1="19" x2="12" y2="23"></line>
+                    <line x1="8" y1="23" x2="16" y2="23"></line>
+                </svg>
+            </button>
+            <button id="sendBtn">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="22" y1="2" x2="11" y2="13"></line>
+                    <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                </svg>
+            </button>
+        </div>
+    </div>
+
+    <script>
+        const chatContainer = document.getElementById('chatContainer');
+        const userInput = document.getElementById('userInput');
+        const sendBtn = document.getElementById('sendBtn');
+        const micBtn = document.getElementById('micBtn');
+        const notificationArea = document.getElementById('notificationArea');
+
+        // Generate a random session ID for this page load
+        const sessionId = 'sim-' + Math.random().toString(36).substr(2, 9);
+        console.log('Session ID:', sessionId);
+
+        // Fetch System Status
+        fetch('/api/status')
+            .then(res => res.json())
+            .then(data => {
+                const statusDiv = document.getElementById('systemStatus');
+                const aiIcon = data.ai === 'openai' ? '🟢' : '⚠️';
+                const phoneIcon = data.telephony === 'twilio' ? '🟢' : '⚠️';
+
+                statusDiv.innerHTML = `
+                    <span style="margin-right: 10px;">Brain: <strong>${data.ai}</strong> ${aiIcon}</span>
+                    <span>Phone: <strong>${data.telephony}</strong> ${phoneIcon}</span>
+                `;
+            })
+            .catch(err => console.error("Status check failed", err));
+
+        /* --- Voice Logic --- */
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        const recognition = SpeechRecognition ? new SpeechRecognition() : null;
+        const synth = window.speechSynthesis;
+
+        if (recognition) {
+            recognition.continuous = false;
+            recognition.lang = 'en-US'; // Works reasonably well for Tanglish too due to mixed models
+            recognition.interimResults = false;
+
+            recognition.onstart = () => {
+                micBtn.classList.add('listening');
+                userInput.placeholder = "Listening...";
+            };
+
+            recognition.onend = () => {
+                micBtn.classList.remove('listening');
+                userInput.placeholder = "Type your response...";
+            };
+
+            recognition.onresult = (event) => {
+                const transcript = event.results[0][0].transcript;
+                userInput.value = transcript;
+                sendMessage(); // Auto-send on speech end
+            };
+
+            micBtn.addEventListener('click', () => {
+                recognition.start();
+            });
+        } else {
+            micBtn.style.display = 'none'; // Hide if not supported
+            console.log("Web Speech API not supported in this browser.");
+        }
+
+        function speak(text) {
+            if (synth.speaking) {
+                console.error('speechSynthesis.speaking');
+                return;
+            }
+            if (text !== '') {
+                const utterThis = new SpeechSynthesisUtterance(text);
+                // utterThis.rate = 0.9;
+                utterThis.pitch = 1;
+                // Try to find a female Indian voice or default
+                const voices = synth.getVoices();
+                const indianVoice = voices.find(v => v.lang.includes('IN') || v.name.includes('India'));
+                if (indianVoice) utterThis.voice = indianVoice;
+
+                synth.speak(utterThis);
+            }
+        }
+        /* ------------------- */
+
+        function showNotification(text) {
+            const notif = document.createElement('div');
+            notif.classList.add('notification-toast');
+            notif.innerHTML = `<strong>🔔 SMS Received:</strong><br>${text}`;
+            notificationArea.appendChild(notif);
+
+            // Auto hide
+            setTimeout(() => {
+                notif.style.opacity = '0';
+                setTimeout(() => notif.remove(), 500);
+            }, 5000);
+        }
+
+        function addMessage(text, sender) {
+            const msgDiv = document.createElement('div');
+            msgDiv.classList.add('message', sender);
+
+            const bubble = document.createElement('div');
+            bubble.classList.add('bubble');
+            bubble.textContent = text;
+
+            msgDiv.appendChild(bubble);
+            chatContainer.appendChild(msgDiv);
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+        }
+
+        async function sendMessage() {
+            const text = userInput.value.trim();
+            if (!text) return;
+
+            // Manual UI add for user
+            const msgDiv = document.createElement('div');
+            msgDiv.classList.add('message', 'user');
+            const bubble = document.createElement('div');
+            bubble.classList.add('bubble');
+            bubble.textContent = text;
+            msgDiv.appendChild(bubble);
+            chatContainer.appendChild(msgDiv);
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+
+            userInput.value = '';
+
+            try {
+                const response = await fetch('/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: text, sessionId: sessionId })
+                });
+                const data = await response.json();
+
+                // 1. Add Bot Message to UI
+                addMessage(data.response || data.text, 'bot');
+
+                // 2. Play Audio (Deepgram) or Fallback to Browser TTS
+                if (data.audio) {
+                    console.log("Playing Backend Audio:", data.audio);
+                    const audio = new Audio(data.audio);
+                    audio.play();
+                } else if (data.response || data.text) {
+                    speak(data.response || data.text);
+                }
+
+                // 3. Mock Notification Logic based on response content
+                const responseText = data.response || data.text || "";
+                if (responseText.includes("SMS") || responseText.includes("Booking Confirmed") || responseText.includes("cancelled successfully")) {
+                    setTimeout(() => showNotification(responseText), 1000);
+                }
+            } catch (error) {
+                console.error(error);
+            }
+        }
+
+        sendBtn.addEventListener('click', sendMessage);
+        userInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') sendMessage();
+        });
+    </script>
+</body>
+
+</html>

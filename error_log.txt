@@ -1,0 +1,10 @@
+ERROR: 2025-12-26T12:02:42.004Z - ReferenceError: ValidationService is not defined
+    at handleChat (C:\Users\ADMIN\Downloads\AI Receptionist\controllers\telephonyController.js:91:44)
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+ERROR: 2025-12-26T12:09:30.907Z - Error: SQLITE_CONSTRAINT: NOT NULL constraint failed: patients.phone_number
+--> in Statement#run(undefined, undefined, [Function (anonymous)])
+    at Statement.<anonymous> (C:\Users\ADMIN\Downloads\AI Receptionist\services\appointmentService.js:55:26)
+ERROR: 2025-12-27T07:28:49.847Z - Error: SQLITE_CONSTRAINT: NOT NULL constraint failed: appointments.time_slot
+ERROR: 2025-12-27T14:48:39.022Z - TypeError: Cannot read properties of undefined (reading 'handleChat')
+    at handleChat (C:\Users\ADMIN\Downloads\AI Receptionist\controllers\telephonyController.js:45:47)
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
